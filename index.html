@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CVL Training Hub</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .line-clamp-2 {
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+    
+    <!-- Lucide React Icons -->
+    <script src="https://unpkg.com/lucide-react@latest/dist/umd/lucide-react.js"></script>
+    
+    <script type="text/babel">
+        const { useState, useEffect, useMemo } = React;
+        const { Users, CheckCircle2, Clock, Send, Download, Trash2, Eye, EyeOff, LogOut, ChevronRight, AlertCircle, Monitor } = lucideReact;
+
+        const QUESTIONS = [
+          // Block A
+          { id: "A1", block: "Block A — Foundations", number: 1, text: "What is a 'provable debt' in a CVL? Give three examples of claims that ARE provable and two that are NOT.", marks: 5 },
+          { id: "A2", block: "Block A — Foundations", number: 2, text: "What is the difference between a preferential debt, an unsecured debt, and a debt subject to subordination? Name three current categories of preferential creditor.", marks: 6 },
+          { id: "A3", block: "Block A — Foundations", number: 3, text: "A creditor submits a proof of debt for £85,000. The liquidator believes the true figure is £60,000. What does the liquidator do and what rights does the creditor have?", marks: 5 },
+          { id: "A4", block: "Block A — Foundations", number: 4, text: "What is set-off in an insolvency context? When does it apply and why does it matter for the claims schedule?", marks: 5 },
+          // Block B
+          { id: "B1", block: "Block B — Secured Creditors & Waterfall", number: 5, text: "List the correct order of priority in a CVL from first to last. A liquidator has realised £500,000 from mixed assets. How does she approach the distribution?", marks: 8 },
+          { id: "B2", block: "Block B — Secured Creditors & Waterfall", number: 6, text: "What is the Prescribed Part? How is it calculated? Give a worked example for a company with net floating charge realisations of £600,000.", marks: 8 },
+          { id: "B3", block: "Block B — Secured Creditors & Waterfall", number: 7, text: "A trade creditor submits a retention of title (ROT) claim. The liquidator has the goods in the warehouse. What does the liquidator need to consider before accepting or rejecting the claim?", marks: 7 },
+          // Block C
+          { id: "C1", block: "Block C — Employees", number: 8, text: "An employee is owed: £3,000 wages; £500 holiday pay; £1,500 pension contributions deducted from salary but not paid over. How much is preferential, how much is unsecured, and what NIF claims might apply?", marks: 8 },
+          { id: "C2", block: "Block C — Employees", number: 9, text: "A director of the company in liquidation submits a proof of debt for £45,000 in unpaid wages. What questions must the liquidator ask before admitting the proof?", marks: 6 },
+          // Block D
+          { id: "D1", block: "Block D — Antecedent Transactions", number: 10, text: "A creditor received £15,000 payment from the company 3 months before liquidation when the company was insolvent. The creditor is now submitting a proof for £15,000 in unpaid goods. What do you do?", marks: 7 },
+          { id: "D2", block: "Block D — Antecedent Transactions", number: 11, text: "What is the difference between a transaction at undervalue (s.238) and a preference (s.239)? Give one example of each in a CVL context.", marks: 6 },
+          { id: "D3", block: "Block D — Antecedent Transactions", number: 12, text: "A creditor submits a proof for £500,000 in relation to a loan. You discover the loan was made by a company in which a director holds a 30% shareholding. Does this affect how you deal with the proof?", marks: 6 },
+          // Exercises
+          { id: "E1", block: "Exercise 1 — Priority Waterfall", number: "E1", text: "Harcastle Components Ltd CVL. Fixed charge assets £480,000 (net of £320,000 prior security). Net floating charge realisations £340,000. Expenses £68,000. Calculate the Prescribed Part, prepare the priority waterfall, estimate the dividend to unsecured creditors. State one practical concern re. the director's loan.", marks: null, long: true },
+          { id: "E2", block: "Exercise 2 — Proof of Debt Analysis", number: "E2", text: "Pinnacle Retail Ltd CVL — 4 proofs: (A) Rawlings £42,000 (£14k post-resolution invoice); (B) HMRC £85,000 (PAYE/NIC, VAT, corp tax); (C) Sarah Prentice £12,500 (wages, holiday, bonus, redundancy); (D) DM Finance £180,000 loan (director-connected + £40k repayment 4mo before). For each — admit/reject/query, reasoning, priority.", marks: null, long: true },
+          { id: "E3", block: "Exercise 3 — JIEB Case Study", number: "E3", text: "Crestmore Trading Ltd CVL. Creditor group concerns: (A) £500,000 inter-co debt — what recovery actions? (B) Creditor received £25,000 payment 5 months before liquidation — can they still prove? (C) Can a creditors' committee still be formed after several months? (D) Unexplained £550,000 trading loss — what are the liquidator's investigatory powers and duties?", marks: null, long: true }
+        ];
+
+        const ANSWER_HINTS = {
+          A1: [
+            "Debt to which company is subject at date of winding-up resolution (IR 2016 r.14.2)",
+            "Provable: trade creditors, HMRC, employee wages, damages for pre-liquidation breach",
+            "NOT provable: criminal fines, post-liquidation contracts, unlawful-conduct debts",
+            "Contingent debts ARE provable — must be estimated"
+          ],
+          A2: [
+            "Preferential: ranks ahead of floating charge and unsecured (Sch.6 IA 1986)",
+            "Employee wages up to £800, holiday pay (no cap), employee pension deductions",
+            "HMRC Crown preference (secondary): PAYE, NIC, VAT, CIS — collected on behalf of others",
+            "Unsecured: pari passu | Subordinated: ranks behind unsecured (e.g. member's loan s.74(2)(f))"
+          ],
+          A3: [
+            "Examine the proof (IR 2016 r.14.8) — admit in full, in part, or reject",
+            "If reduced/rejected: written notice with reasons required",
+            "Creditor has right to apply to court — reverse, vary, confirm",
+            "Always request supporting documentation before rejecting",
+            "Practical: reject £25k, admit £60k, written reasons, notify appeal right"
+          ],
+          A4: [
+            "Automatic where mutual dealings existed before winding-up resolution (IR 2016 r.14.25)",
+            "Mandatory — liquidator cannot waive",
+            "The NET balance is the provable debt",
+            "Must check for mutual trading before admitting any proof",
+            "Does NOT apply if creditor had notice of insolvency when credit arose"
+          ],
+          B1: [
+            "Order: (1) Fixed charge | (2) Expenses of liquidation | (3) Preferential | (4) Prescribed Part | (5) Floating charge | (6) Unsecured | (7) Statutory interest | (8) Members",
+            "Expenses rank ahead of preferential (IR 2016 r.6.42)",
+            "Approach: identify fixed vs floating charge assets first",
+            "Apply waterfall in sequence — calculate Prescribed Part before paying floating charge"
+          ],
+          B2: [
+            "Ring-fenced portion of net floating charge realisations (s.176A IA 1986)",
+            "50% of first £10,000 + 20% of excess — max £800,000 (from 6 April 2020)",
+            "Worked: £600,000 → 50%×£10,000 + 20%×£590,000 = £5,000 + £118,000 = £123,000",
+            "Floating charge holder receives £600,000 − £123,000 = £477,000 (subject to outstanding debt)",
+            "If unsecured claims less than PP, surplus reverts to floating charge holder"
+          ],
+          B3: [
+            "Valid ROT clause? Incorporated into contract (T&Cs on invoices / orders / course of dealing)?",
+            "Goods still identifiable? Mixed/incorporated = claim usually fails",
+            "Simple ROT (title until payment) vs extended/all-monies ROT — both generally valid",
+            "Proceeds-of-sale clauses = registrable charges (CA 2006 s.859A)",
+            "JIEB 2023 Rhee: 400 cylinders, valves screwed on, pressure tested — identity question",
+            "Steps: check T&Cs, inspect goods, compare delivery notes, take advice on mixed goods"
+          ],
+          C1: [
+            "Wages £3,000: £800 preferential, £2,200 unsecured",
+            "Holiday pay £500: all preferential (no cap)",
+            "Pension deductions £1,500: all preferential",
+            "Total preferential: £2,800 | Unsecured: £2,200",
+            "NIF claims: RP1 redundancy | RP14A wages/holiday | RP15 pension deductions",
+            "RP15 WARNING: RPS won't agree where employee also has wages claim for same period (paid gross)"
+          ],
+          C2: [
+            "Was director genuinely an employee? Written service agreement?",
+            "Were wages actually paid pre-liquidation or accumulated without payment?",
+            "Market rate? Inflated wages = potential preference or s.238 undervalue",
+            "PAYE operated? HMRC records consistent?",
+            "Director's loan account — set-off may apply",
+            "Flag for s.212 misfeasance if suspicious"
+          ],
+          D1: [
+            "Potential preference under s.239 IA 1986 — 3 months is within 6-month window",
+            "If preference proven: court orders repayment, creditor re-proves as unsecured for £15k",
+            "Test: insolvent at the time, within 6 months (2 yrs connected), desire to prefer",
+            "Desire presumed if connected person",
+            "Creditor cannot net-off preference against their new proof",
+            "Practical: formal letter, without-prejudice undertaking, delay admission pending outcome"
+          ],
+          D2: [
+            "s.238: no/undervalue consideration received. Loss to estate. No 'desire' needed",
+            "s.239: particular creditor preferred. Must show 'desire to prefer' (presumed if connected)",
+            "s.238 example: van worth £25k sold to connected co for £5k",
+            "s.239 example: pay director-shareholder's personal guarantee while trade creditors unpaid",
+            "Time: s.238 = 2 yrs for all | s.239 = 6 mo unconnected / 2 yrs connected",
+            "Both require insolvency at the time or caused by it"
+          ],
+          D3: [
+            "Subordination: member's loan qua member ranks after unsecured (s.74(2)(f))",
+            "30% shareholding — check connected-person status (s.249 IA 1986)",
+            "Preference risk: any repayments? 2-year look-back for connected persons",
+            "s.238 undervalue risk: was loan on arm's-length commercial terms?",
+            "Cross-check director's loan account — set-off may apply",
+            "Request full loan docs, repayment history, take legal advice on subordination"
+          ]
+        };
+
+        const App = () => {
+          const [mode, setMode] = useState(localStorage.getItem("cvlMode") || "");
+          const [sessionId, setSessionId] = useState(localStorage.getItem("cvlSessionId") || "");
+          const [traineeName, setTraineeName] = useState(localStorage.getItem("cvlTraineeName") || "");
+          const [responses, setResponses] = useState(JSON.parse(localStorage.getItem("cvlResponses") || "[]"));
+          const [selectedQ, setSelectedQ] = useState(null);
+          const [currentAnswer, setCurrentAnswer] = useState("");
+          const [showHints, setShowHints] = useState({});
+          const [facQ, setFacQ] = useState(null);
+
+          useEffect(() => {
+            localStorage.setItem("cvlResponses", JSON.stringify(responses));
+          }, [responses]);
+
+          useEffect(() => {
+            const interval = setInterval(() => {
+              const allResponses = JSON.parse(localStorage.getItem("allCvlResponses") || "[]");
+              if (allResponses.length > responses.length) {
+                setResponses(allResponses);
+              }
+            }, 3000);
+            return () => clearInterval(interval);
+          }, [responses]);
+
+          const responsesByQ = useMemo(() => {
+            return responses.reduce((acc, r) => {
+              if (!acc[r.questionId]) acc[r.questionId] = [];
+              acc[r.questionId].push(r);
+              return acc;
+            }, {});
+          }, [responses]);
+
+          const questionBlocks = useMemo(() => {
+            const blocks = {};
+            QUESTIONS.forEach(q => {
+              if (!blocks[q.block]) blocks[q.block] = [];
+              blocks[q.block].push(q);
+            });
+            return blocks;
+          }, []);
+
+          const submitResponse = () => {
+            if (!selectedQ || !currentAnswer.trim()) return;
+
+            const newResponse = {
+              id: Date.now().toString(),
+              questionId: selectedQ.id,
+              traineeName,
+              answer: currentAnswer.trim(),
+              timestamp: Date.now(),
+              sessionId
+            };
+
+            const newResponses = [...responses, newResponse];
+            setResponses(newResponses);
+            
+            // Store globally for facilitator view
+            const allResponses = JSON.parse(localStorage.getItem("allCvlResponses") || "[]");
+            allResponses.push(newResponse);
+            localStorage.setItem("allCvlResponses", JSON.stringify(allResponses));
+            
+            setCurrentAnswer("");
+            alert("Response submitted!");
+          };
+
+          const exportResponses = () => {
+            const csv = ["Question,Block,Trainee,Response,Timestamp"];
+            responses.forEach(r => {
+              const q = QUESTIONS.find(qu => qu.id === r.questionId);
+              csv.push([
+                `"Q${q?.number || r.questionId}"`,
+                `"${q?.block || 'Unknown'}"`,
+                `"${r.traineeName}"`,
+                `"${r.answer.replace(/"/g, '""')}"`,
+                `"${new Date(r.timestamp).toLocaleString()}"`
+              ].join(","));
+            });
+
+            const blob = new Blob([csv.join("\n")], { type: "text/csv" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `cvl-training-session-${sessionId}.csv`;
+            a.click();
+          };
+
+          const clearSession = () => {
+            if (confirm("Clear all data and start fresh?")) {
+              localStorage.removeItem("cvlResponses");
+              localStorage.removeItem("allCvlResponses");
+              localStorage.removeItem("cvlMode");
+              localStorage.removeItem("cvlSessionId");
+              localStorage.removeItem("cvlTraineeName");
+              setMode("");
+              setSessionId("");
+              setTraineeName("");
+              setResponses([]);
+              setSelectedQ(null);
+              setFacQ(null);
+            }
+          };
+
+          if (!mode) {
+            return (
+              <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 flex items-center justify-center p-4">
+                <div className="bg-white rounded-2xl shadow-2xl p-8 max-w-md w-full">
+                  <div className="text-center mb-8">
+                    <h1 className="text-2xl font-bold text-slate-900 mb-2">CVL Training Hub</h1>
+                    <p className="text-slate-600 text-sm">Interactive insolvency law training platform</p>
+                  </div>
+
+                  <div className="space-y-4">
+                    <button
+                      onClick={() => {
+                        setMode("facilitator");
+                        localStorage.setItem("cvlMode", "facilitator");
+                      }}
+                      className="w-full bg-amber-500 hover:bg-amber-600 text-white font-semibold py-3 px-4 rounded-lg transition flex items-center justify-center gap-2"
+                    >
+                      <Users className="w-5 h-5" />
+                      Facilitator / Instructor
+                    </button>
+
+                    <button
+                      onClick={() => {
+                        setMode("trainee");
+                        localStorage.setItem("cvlMode", "trainee");
+                      }}
+                      className="w-full bg-slate-700 hover:bg-slate-800 text-white font-semibold py-3 px-4 rounded-lg transition flex items-center justify-center gap-2"
+                    >
+                      <CheckCircle2 className="w-5 h-5" />
+                      Student / Trainee
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          }
+
+          if (!sessionId) {
+            return (
+              <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 flex items-center justify-center p-4">
+                <div className="bg-white rounded-2xl shadow-2xl p-8 max-w-md w-full">
+                  <div className="text-center mb-6">
+                    <h1 className="text-xl font-bold text-slate-900 mb-1">
+                      {mode === "facilitator" ? "Create Training Session" : "Join Training Session"}
+                    </h1>
+                    <p className="text-slate-600 text-sm">
+                      {mode === "facilitator" ? "Set up a new session" : "Enter your details to participate"}
+                    </p>
+                  </div>
+
+                  {mode === "trainee" && (
+                    <div className="mb-4">
+                      <label className="block text-sm font-semibold text-slate-700 mb-2">Your Name</label>
+                      <input
+                        type="text"
+                        value={traineeName}
+                        onChange={e => setTraineeName(e.target.value)}
+                        className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent"
+                        placeholder="Enter your full name"
+                      />
+                    </div>
+                  )}
+
+                  <div className="mb-6">
+                    <label className="block text-sm font-semibold text-slate-700 mb-2">Session Code</label>
+                    <input
+                      type="text"
+                      value={sessionId}
+                      onChange={e => setSessionId(e.target.value.toUpperCase())}
+                      className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent font-mono"
+                      placeholder={mode === "facilitator" ? "CVL2024" : "Enter session code"}
+                    />
+                    {mode === "facilitator" && (
+                      <p className="text-xs text-slate-500 mt-1">Choose a memorable code (e.g., CVL2024, TRAINING1)</p>
+                    )}
+                  </div>
+
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => {
+                        if (mode === "trainee" && !traineeName.trim()) {
+                          alert("Please enter your name");
+                          return;
+                        }
+                        if (!sessionId.trim()) {
+                          alert("Please enter a session code");
+                          return;
+                        }
+                        localStorage.setItem("cvlSessionId", sessionId);
+                        if (traineeName) localStorage.setItem("cvlTraineeName", traineeName);
+                      }}
+                      className="flex-1 bg-amber-500 hover:bg-amber-600 text-white font-semibold py-2 px-4 rounded-lg transition"
+                    >
+                      {mode === "facilitator" ? "Start Session" : "Join Session"}
+                    </button>
+                    
+                    <button
+                      onClick={() => {
+                        setMode("");
+                        localStorage.removeItem("cvlMode");
+                      }}
+                      className="px-3 py-2 text-slate-600 hover:text-slate-800 transition"
+                    >
+                      <LogOut className="w-5 h-5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          }
+
+          if (mode === "trainee") {
+            return (
+              <div className="min-h-screen bg-slate-50 p-4">
+                <div className="max-w-4xl mx-auto">
+                  <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 mb-4">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h1 className="text-lg font-bold text-slate-900">CVL Training Session</h1>
+                        <p className="text-sm text-slate-600">Welcome, {traineeName} • Session: <span className="font-mono font-bold">{sessionId}</span></p>
+                      </div>
+                      <button onClick={clearSession} className="text-slate-400 hover:text-red-600 transition">
+                        <LogOut className="w-5 h-5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid lg:grid-cols-5 gap-6">
+                    <aside className="lg:col-span-2 space-y-4">
+                      <h2 className="text-sm font-bold text-slate-700 uppercase tracking-wider">Select Question</h2>
+                      {Object.entries(questionBlocks).map(([blockName, questions]) => (
+                        <div key={blockName} className="bg-white rounded-lg border border-slate-200 overflow-hidden">
+                          <div className="bg-slate-900 text-amber-400 px-3 py-2 text-xs font-bold">
+                            {blockName}
+                          </div>
+                          <div className="p-2 space-y-1">
+                            {questions.map(q => (
+                              <button
+                                key={q.id}
+                                onClick={() => setSelectedQ(q)}
+                                className={`w-full text-left p-2 rounded text-xs transition ${
+                                  selectedQ?.id === q.id ? "bg-amber-50 border-2 border-amber-300" : "hover:bg-slate-50"
+                                }`}
+                              >
+                                <div className="font-semibold text-slate-800">
+                                  Q{q.number}{q.marks ? ` · ${q.marks} marks` : ""}
+                                </div>
+                                <div className="text-slate-600 line-clamp-2 leading-snug">{q.text}</div>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                    </aside>
+
+                    <main className="lg:col-span-3 bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+                      {!selectedQ ? (
+                        <div className="text-center py-16 text-slate-500">
+                          <CheckCircle2 className="w-12 h-12 mx-auto mb-3 text-slate-300" />
+                          <h3 className="font-semibold text-lg text-slate-700 mb-1">Choose a question</h3>
+                          <p className="text-sm">Select any question from the list to start your answer</p>
+                        </div>
+                      ) : (
+                        <>
+                          <div className="mb-4">
+                            <div className="flex items-center gap-2 mb-2">
+                              <div className="text-xs font-bold bg-slate-900 text-amber-400 px-2 py-1 rounded">Q{selectedQ.number}</div>
+                              <div className="text-xs text-slate-500 font-semibold">{selectedQ.block}</div>
+                              {selectedQ.marks && <div className="text-xs text-slate-500">· {selectedQ.marks} marks</div>}
+                            </div>
+                            <h2 className="text-lg font-semibold text-slate-900 leading-relaxed">
+                              {selectedQ.text}
+                            </h2>
+                          </div>
+
+                          <div className="space-y-4">
+                            <div>
+                              <label className="block text-sm font-semibold text-slate-700 mb-2">Your Answer</label>
+                              <textarea
+                                value={currentAnswer}
+                                onChange={e => setCurrentAnswer(e.target.value)}
+                                className="w-full h-64 px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent text-sm"
+                                placeholder="Type your answer here..."
+                              />
+                            </div>
+
+                            <button
+                              onClick={submitResponse}
+                              disabled={!currentAnswer.trim()}
+                              className="w-full bg-amber-500 hover:bg-amber-600 disabled:bg-slate-300 text-white font-semibold py-3 px-4 rounded-lg transition flex items-center justify-center gap-2"
+                            >
+                              <Send className="w-4 h-4" />
+                              Submit Response
+                            </button>
+                          </div>
+
+                          <div className="mt-8 pt-6 border-t border-slate-200">
+                            <h3 className="font-semibold text-slate-800 text-sm mb-3">Your previous responses to this question:</h3>
+                            <div className="space-y-2 max-h-40 overflow-y-auto">
+                              {(responsesByQ[selectedQ.id] || []).filter(r => r.traineeName === traineeName).length === 0 ? (
+                                <p className="text-sm text-slate-500 italic">No responses yet</p>
+                              ) : (
+                                (responsesByQ[selectedQ.id] || []).filter(r => r.traineeName === traineeName).map(r => (
+                                  <div key={r.id} className="bg-slate-50 border border-slate-200 rounded p-3">
+                                    <div className="text-xs text-slate-500 mb-1">{new Date(r.timestamp).toLocaleTimeString()}</div>
+                                    <div className="text-sm text-slate-700">{r.answer}</div>
+                                  </div>
+                                ))
+                              )}
+                            </div>
+                          </div>
+                        </>
+                      )}
+                    </main>
+                  </div>
+                </div>
+              </div>
+            );
+          }
+
+          // Facilitator view
+          return (
+            <div className="min-h-screen bg-slate-50 p-4">
+              <div className="max-w-7xl mx-auto">
+                <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4 mb-4">
+                  <div className="flex items-center justify-between flex-wrap gap-4">
+                    <div>
+                      <h1 className="text-lg font-bold text-slate-900">CVL Training Session</h1>
+                      <p className="text-sm text-slate-600">Session: <span className="font-mono font-bold">{sessionId}</span> • {responses.length} total responses</p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={exportResponses}
+                        className="bg-slate-700 hover:bg-slate-800 text-white text-xs font-semibold px-3 py-2 rounded-lg transition flex items-center gap-1.5"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        Export CSV
+                      </button>
+                      <button
+                        onClick={clearSession}
+                        className="text-slate-400 hover:text-red-600 transition p-2"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid lg:grid-cols-4 gap-6">
+                  <aside className="lg:col-span-1 space-y-4">
+                    <h2 className="text-sm font-bold text-slate-700 uppercase tracking-wider">Questions</h2>
+                    {Object.entries(questionBlocks).map(([blockName, questions]) => (
+                      <div key={blockName} className="bg-white rounded-lg border border-slate-200 overflow-hidden">
+                        <div className="bg-slate-900 text-amber-400 px-3 py-2 text-xs font-bold">
+                          {blockName}
+                        </div>
+                        <div className="p-2 space-y-1">
+                          {questions.map(q => {
+                            const count = (responsesByQ[q.id] || []).length;
+                            const isSelected = facQ?.id === q.id;
+                            return (
+                              <button
+                                key={q.id}
+                                onClick={() => setFacQ(q)}
+                                className={`w-full text-left p-2 rounded text-xs transition flex items-center gap-2 ${
+                                  isSelected ? "bg-amber-50 border-l-4 border-l-amber-500" : "hover:bg-slate-50"
+                                }`}
+                              >
+                                <div className="flex-1 min-w-0">
+                                  <div className="font-semibold text-slate-800 text-xs">
+                                    Q{q.number}{q.marks ? ` · ${q.marks} marks` : ""}
+                                  </div>
+                                  <div className="text-slate-600 text-xs line-clamp-2 mt-0.5 leading-snug">{q.text}</div>
+                                </div>
+                                <div className={`flex-shrink-0 px-2 py-0.5 rounded-full text-xs font-bold ${
+                                  count > 0 ? "bg-slate-900 text-amber-400" : "bg-slate-100 text-slate-400"
+                                }`}>
+                                  {count}
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))}
+                  </aside>
+
+                  <main className="lg:col-span-3 bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+                    {!facQ ? (
+                      <div className="flex flex-col items-center justify-center py-16 text-center">
+                        <Users className="w-14 h-14 text-slate-300 mb-3" />
+                        <div className="text-slate-700 font-semibold text-lg">Select a question to view responses</div>
+                        <div className="text-slate-500 text-sm mt-1 max-w-md">
+                          Responses update automatically every few seconds. Pick a question from the list on the left.
+                        </div>
+                        <div className="mt-8 bg-slate-50 border border-slate-200 rounded-xl p-5 max-w-lg text-left">
+                          <div className="flex items-center gap-2 mb-3">
+                            <Monitor className="w-4 h-4 text-slate-700" />
+                            <div className="font-bold text-slate-800 text-sm">Running this on MS Teams</div>
+                          </div>
+                          <ol className="text-xs text-slate-700 space-y-2 list-decimal list-inside leading-relaxed">
+                            <li>Share this app window on screen in the Teams meeting.</li>
+                            <li>Post the app link + session code <span className="font-mono font-bold bg-white px-1.5 py-0.5 rounded border border-slate-200">{sessionId}</span> in the Teams chat.</li>
+                            <li>Trainees open the link, pick Trainee, enter the same session code.</li>
+                            <li>Pick a question on the left — responses appear live. Reveal key points when ready.</li>
+                            <li>Export CSV at the end for your records.</li>
+                          </ol>
+                        </div>
+                      </div>
+                    ) : (
+                      <>
+                        <div className="flex items-center gap-2 mb-3 flex-wrap">
+                          <div className="text-xs font-bold bg-slate-900 text-amber-400 px-2 py-1 rounded">Q{facQ.number}</div>
+                          <div className="text-xs text-slate-500 font-semibold">{facQ.block}</div>
+                          {facQ.marks && <div className="text-xs text-slate-500">· {facQ.marks} marks</div>}
+                        </div>
+                        <h2 className="text-lg font-semibold text-slate-900 leading-relaxed mb-3">
+                          {facQ.text}
+                        </h2>
+
+                        <div className="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-lg px-4 py-2 mb-4">
+                          <div className="text-sm text-slate-700">
+                            <span className="font-bold text-slate-900">{(responsesByQ[facQ.id] || []).length}</span> response{(responsesByQ[facQ.id] || []).length !== 1 ? "s" : ""}
+                          </div>
+                          {ANSWER_HINTS[facQ.id] && (
+                            <button
+                              onClick={() => setShowHints(h => ({ ...h, [facQ.id]: !h[facQ.id] }))}
+                              className="text-xs text-amber-700 hover:text-amber-900 font-bold flex items-center gap-1 bg-amber-100 hover:bg-amber-200 px-3 py-1.5 rounded-lg transition"
+                            >
+                              {showHints[facQ.id] ? (
+                                <>
+                                  <EyeOff className="w-3.5 h-3.5" /> Hide key points
+                                </>
+                              ) : (
+                                <>
+                                  <Eye className="w-3.5 h-3.5" /> Reveal model answer
+                                </>
+                              )}
+                            </button>
+                          )}
+                        </div>
+
+                        {showHints[facQ.id] && ANSWER_HINTS[facQ.id] && (
+                          <div className="bg-amber-50 border-2 border-amber-300 rounded-lg p-4 mb-4">
+                            <div className="text-xs font-bold text-amber-900 uppercase tracking-widest mb-2">Model answer — key points</div>
+                            <ul className="space-y-1.5">
+                              {ANSWER_HINTS[facQ.id].map((h, i) => (
+                                <li key={i} className="text-sm text-amber-900 flex gap-2 leading-relaxed">
+                                  <span className="text-amber-600 font-bold">▸</span>
+                                  <span>{h}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+
+                        <div className="space-y-2 max-h-[calc(100vh-380px)] overflow-y-auto pr-1">
+                          {(responsesByQ[facQ.id] || []).length === 0 ? (
+                            <div className="text-center py-10 text-slate-500 text-sm">
+                              <Clock className="w-5 h-5 mx-auto mb-2 text-slate-400" />
+                              Waiting for responses...
+                            </div>
+                          ) : (
+                            (responsesByQ[facQ.id] || []).map(r => (
+                              <div key={r.id} className="border border-slate-200 rounded-lg p-3 hover:border-slate-300 transition bg-white">
+                                <div className="flex items-center justify-between mb-1.5">
+                                  <div className="font-bold text-slate-800 text-sm">{r.traineeName}</div>
+                                  <div className="text-xs text-slate-500">{new Date(r.timestamp).toLocaleTimeString()}</div>
+                                </div>
+                                <div className="text-sm text-slate-700 whitespace-pre-wrap leading-relaxed">{r.answer}</div>
+                              </div>
+                            ))
+                          )}
+                        </div>
+                      </>
+                    )}
+                  </main>
+                </div>
+              </div>
+            </div>
+          );
+        };
+
+        ReactDOM.render(<App />, document.getElementById('root'));
+    </script>
+</body>
+</html>
